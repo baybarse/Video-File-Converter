@@ -1,0 +1,15 @@
+{
+  "name": "clipforge",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Browser-based video toolkit — 15 tools powered by ffmpeg.wasm",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "@ffmpeg/core": "^0.12.6",
+    "@ffmpeg/ffmpeg": "^0.12.10",
+    "@ffmpeg/util": "^0.12.1"
+  }
+}

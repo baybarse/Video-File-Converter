@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Editor · ClipForge</title>
+  <meta name="description" content="Browser video studio: GIF, resize, crop, rotate, flip, reverse, cut, speed, merge, compress, extract audio, mute, watermark, thumbnail, convert." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Enables crossOriginIsolated on GitHub Pages (SharedArrayBuffer / ffmpeg.wasm). Local server also sends COOP/COEP. -->
+  <script src="coi-serviceworker.js"></script>
+</head>
+<body class="editor-page">
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="site-header editor-header">
+    <a class="brand" href="index.html">
+      <span class="logo-mark">▶</span>
+      <span>ClipForge</span>
+    </a>
+    <div class="header-right">
+      <a class="btn-coffee btn-coffee-sm" href="https://kreosus.com/baybarse/about" target="_blank" rel="noopener noreferrer">☕ Buy me a coffee</a>
+      <a class="btn btn-ghost btn-sm" href="index.html">Home</a>
+    </div>
+  </header>
+
+  <div class="app editor-app">
+    <div class="tabs-wrap">
+      <nav class="tabs" id="toolTabs" role="tablist" aria-label="Tools">
+        <button type="button" class="tab active" data-tool="gif" role="tab" aria-selected="true">🎞 GIF</button>
+        <button type="button" class="tab" data-tool="resize" role="tab">📐 Resize</button>
+        <button type="button" class="tab" data-tool="crop" role="tab">✂ Crop</button>
+        <button type="button" class="tab" data-tool="rotate" role="tab">🔄 Rotate</button>
+        <button type="button" class="tab" data-tool="flip" role="tab">🪞 Flip</button>
+        <button type="button" class="tab" data-tool="reverse" role="tab">⏪ Reverse</button>
+        <button type="button" class="tab" data-tool="cut" role="tab">🗜 Cut</button>
+        <button type="button" class="tab" data-tool="speed" role="tab">⚡ Speed</button>
+        <button type="button" class="tab" data-tool="merge" role="tab">🧩 Merge</button>
+        <button type="button" class="tab" data-tool="compress" role="tab">📦 Compress</button>
+        <button type="button" class="tab" data-tool="audio" role="tab">🎵 Extract Audio</button>
+        <button type="button" class="tab" data-tool="mute" role="tab">🔇 Mute</button>
+        <button type="button" class="tab" data-tool="watermark" role="tab">💧 Watermark</button>
+        <button type="button" class="tab" data-tool="thumbnail" role="tab">🖼 Thumbnail</button>
+        <button type="button" class="tab" data-tool="convert" role="tab">🔁 Convert</button>
+      </nav>
+      <a class="btn-coffee btn-coffee-sm tabs-coffee" href="https://kreosus.com/baybarse/about" target="_blank" rel="noopener noreferrer">☕ Buy me a coffee</a>
+    </div>
+
+    <p class="tool-desc" id="toolDesc">Convert a video clip into a looping GIF.</p>
+
+    <main class="layout editor-layout">
+      <!-- Upload -->
+      <section class="card upload-card" id="dropZone">
+        <input type="file" id="fileInput" accept="video/*" hidden />
+        <input type="file" id="mergeInput" accept="video/*" multiple hidden />
+
+        <div class="upload-idle" id="uploadIdle">
+          <div class="upload-icon">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M12 16V4m0 0l-4 4m4-4l4 4" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4 17v1a2 2 0 002 2h12a2 2 0 002-2v-1" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <h2 id="uploadTitle">Upload video</h2>
+          <p id="uploadHint">Drag & drop or click to choose</p>
+          <p class="hint">MP4, WebM, MOV, AVI…</p>
+          <button type="button" class="btn btn-primary" id="pickBtn">Choose file</button>
+        </div>
+
+        <div class="upload-ready hidden" id="uploadReady">
+          <video id="sourcePreview" controls playsinline></video>
+          <div class="file-meta">
+            <div class="file-name" id="fileName">—</div>
+            <div class="file-stats" id="fileStats">—</div>
+            <button type="button" class="btn btn-ghost btn-sm" id="changeFileBtn">Change file</button>
+          </div>
+          <div class="merge-list hidden" id="mergeList"></div>
+        </div>
+      </section>
+
+      <!-- Parameters -->
+      <section class="card params-card">
+        <div class="card-head">
+          <h2>Parameters</h2>
+          <p id="paramsLead">Tune the output for the selected tool</p>
+        </div>
+
+        <!-- GIF -->
+        <form class="params-grid tool-panel" data-panel="gif" id="panel-gif">
+          <label class="field">
+            <span class="field-label">Start (sec)</span>
+            <input type="number" id="gifStart" min="0" step="0.1" value="0" />
+          </label>
+          <label class="field">
+            <span class="field-label">Duration (sec)</span>
+            <input type="number" id="gifDuration" min="0" step="0.1" value="3" />
+            <span class="field-hint">0 = rest of clip</span>
+          </label>
+          <label class="field">
+            <span class="field-label">FPS</span>
+            <input type="number" id="gifFps" min="1" max="30" step="1" value="12" />
+          </label>
+          <label class="field">
+            <span class="field-label">Width (px)</span>
+            <input type="number" id="gifWidth" min="32" max="1280" step="1" value="480" />
+          </label>
+          <label class="field">
+            <span class="field-label">Quality</span>
+            <select id="gifQuality">
+              <option value="high">High</option>
+              <option value="medium" selected>Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </label>
+          <label class="field field-check">
+            <span class="field-label">Loop</span>
+            <div class="check-row">
+              <input type="checkbox" id="gifLoop" checked />
+              <span>Infinite loop</span>
+            </div>
+          </label>
+        </form>
+
+        <!-- Resize -->
+        <form class="params-grid tool-panel hidden" data-panel="resize" id="panel-resize">
+          <label class="field">
+            <span class="field-label">Width (px)</span>
+            <input type="number" id="resizeWidth" min="16" max="3840" step="2" value="1280" />
+          </label>
+          <label class="field">
+            <span class="field-label">Height (px)</span>
+            <input type="number" id="resizeHeight" min="16" max="2160" step="2" value="720" />
+            <span class="field-hint">Used when lock ratio is off</span>
+          </label>
+          <label class="field field-check">
+            <span class="field-label">Aspect</span>
+            <div class="check-row">
+              <input type="checkbox" id="resizeKeepRatio" checked />
+              <span>Keep aspect ratio (height auto)</span>
+            </div>
+          </label>
+        </form>
+
+        <!-- Crop -->
+        <form class="params-grid tool-panel hidden" data-panel="crop" id="panel-crop">
+          <label class="field">
+            <span class="field-label">Width</span>
+            <input type="number" id="cropW" min="2" step="2" value="640" />
+          </label>
+          <label class="field">
+            <span class="field-label">Height</span>
+            <input type="number" id="cropH" min="2" step="2" value="360" />
+          </label>
+          <label class="field">
+            <span class="field-label">X offset</span>
+            <input type="number" id="cropX" min="0" step="1" value="0" />
+          </label>
+          <label class="field">
+            <span class="field-label">Y offset</span>
+            <input type="number" id="cropY" min="0" step="1" value="0" />
+          </label>
+        </form>
+
+        <!-- Rotate -->
+        <form class="params-grid tool-panel hidden" data-panel="rotate" id="panel-rotate">
+          <label class="field">
+            <span class="field-label">Angle</span>
+            <select id="rotateAngle">
+              <option value="90">90° clockwise</option>
+              <option value="180">180°</option>
+              <option value="270">270° / 90° counter-clockwise</option>
+            </select>
+          </label>
+        </form>
+
+        <!-- Flip -->
+        <form class="params-grid tool-panel hidden" data-panel="flip" id="panel-flip">
+          <label class="field">
+            <span class="field-label">Direction</span>
+            <select id="flipDirection">
+              <option value="horizontal">Horizontal (mirror)</option>
+              <option value="vertical">Vertical (upside down)</option>
+              <option value="both">Both</option>
+            </select>
+          </label>
+        </form>
+
+        <!-- Reverse -->
+        <form class="params-grid tool-panel hidden" data-panel="reverse" id="panel-reverse">
+          <p class="panel-note">Reverses the entire clip (video + audio when possible). No extra parameters needed.</p>
+        </form>
+
+        <!-- Cut -->
+        <form class="params-grid tool-panel hidden" data-panel="cut" id="panel-cut">
+          <label class="field">
+            <span class="field-label">Start (sec)</span>
+            <input type="number" id="cutStart" min="0" step="0.1" value="0" />
+          </label>
+          <label class="field">
+            <span class="field-label">Duration (sec)</span>
+            <input type="number" id="cutDuration" min="0.1" step="0.1" value="5" />
+          </label>
+          <label class="field field-check">
+            <span class="field-label">Mode</span>
+            <div class="check-row">
+              <input type="checkbox" id="cutAccurate" checked />
+              <span>Accurate cut (re-encode, slower)</span>
+            </div>
+          </label>
+        </form>
+
+        <!-- Speed -->
+        <form class="params-grid tool-panel hidden" data-panel="speed" id="panel-speed">
+          <label class="field">
+            <span class="field-label">Speed multiplier</span>
+            <input type="number" id="speedFactor" min="0.25" max="4" step="0.05" value="1.5" />
+            <span class="field-hint">0.5 = half speed · 2 = double speed</span>
+          </label>
+          <label class="field field-check">
+            <span class="field-label">Audio</span>
+            <div class="check-row">
+              <input type="checkbox" id="speedAudio" checked />
+              <span>Adjust audio speed too</span>
+            </div>
+          </label>
+        </form>
+
+        <!-- Merge -->
+        <form class="params-grid tool-panel hidden" data-panel="merge" id="panel-merge">
+          <p class="panel-note">Upload 2+ videos in the order you want them joined. Re-encode keeps compatibility.</p>
+          <label class="field field-check">
+            <span class="field-label">Encode</span>
+            <div class="check-row">
+              <input type="checkbox" id="mergeReencode" checked />
+              <span>Re-encode for safer merges</span>
+            </div>
+          </label>
+        </form>
+
+        <!-- Compress -->
+        <form class="params-grid tool-panel hidden" data-panel="compress" id="panel-compress">
+          <label class="field">
+            <span class="field-label">Quality (CRF)</span>
+            <input type="range" id="compressCrf" min="18" max="51" step="1" value="28" />
+            <span class="field-hint" id="compressCrfLabel">CRF 28 — smaller file, lower quality →</span>
+          </label>
+          <label class="field">
+            <span class="field-label">Preset</span>
+            <select id="compressPreset">
+              <option value="ultrafast">Ultrafast (lower quality)</option>
+              <option value="fast">Fast</option>
+              <option value="medium" selected>Medium (balanced)</option>
+              <option value="slow">Slow (better quality)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Max Width (px)</span>
+            <input type="number" id="compressMaxW" min="0" step="2" value="0" />
+            <span class="field-hint">0 = keep original resolution</span>
+          </label>
+        </form>
+
+        <!-- Extract Audio -->
+        <form class="params-grid tool-panel hidden" data-panel="audio" id="panel-audio">
+          <label class="field">
+            <span class="field-label">Output format</span>
+            <select id="audioFormat">
+              <option value="mp3">MP3</option>
+              <option value="wav">WAV</option>
+              <option value="aac">AAC (m4a)</option>
+              <option value="opus">Opus (ogg)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Bitrate</span>
+            <select id="audioBitrate">
+              <option value="128k">128 kbps</option>
+              <option value="192k" selected>192 kbps</option>
+              <option value="256k">256 kbps</option>
+              <option value="320k">320 kbps</option>
+            </select>
+          </label>
+        </form>
+
+        <!-- Mute -->
+        <form class="params-grid tool-panel hidden" data-panel="mute" id="panel-mute">
+          <p class="panel-note">Removes the audio track from the video while keeping the video quality intact. No extra parameters needed.</p>
+        </form>
+
+        <!-- Watermark -->
+        <form class="params-grid tool-panel hidden" data-panel="watermark" id="panel-watermark">
+          <label class="field field-wide">
+            <span class="field-label">Text</span>
+            <input type="text" id="watermarkText" value="ClipForge" placeholder="Your watermark text" />
+          </label>
+          <label class="field">
+            <span class="field-label">Position</span>
+            <select id="watermarkPos">
+              <option value="top-left">Top Left</option>
+              <option value="top-right">Top Right</option>
+              <option value="bottom-left">Bottom Left</option>
+              <option value="bottom-right" selected>Bottom Right</option>
+              <option value="center">Center</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Font size</span>
+            <input type="number" id="watermarkSize" min="8" max="120" step="1" value="24" />
+          </label>
+          <label class="field">
+            <span class="field-label">Color</span>
+            <input type="color" id="watermarkColor" value="#ffffff" />
+          </label>
+          <label class="field">
+            <span class="field-label">Opacity</span>
+            <input type="range" id="watermarkOpacity" min="0.1" max="1" step="0.05" value="0.7" />
+            <span class="field-hint" id="watermarkOpacityLabel">70%</span>
+          </label>
+        </form>
+
+        <!-- Thumbnail -->
+        <form class="params-grid tool-panel hidden" data-panel="thumbnail" id="panel-thumbnail">
+          <label class="field">
+            <span class="field-label">Time (sec)</span>
+            <input type="number" id="thumbTime" min="0" step="0.1" value="1" />
+            <span class="field-hint">Capture a single frame at this timestamp</span>
+          </label>
+          <label class="field">
+            <span class="field-label">Format</span>
+            <select id="thumbFormat">
+              <option value="png">PNG (lossless)</option>
+              <option value="jpg">JPEG (smaller)</option>
+            </select>
+          </label>
+        </form>
+
+        <!-- Convert -->
+        <form class="params-grid tool-panel hidden" data-panel="convert" id="panel-convert">
+          <label class="field">
+            <span class="field-label">Target format</span>
+            <select id="convertFormat">
+              <option value="mp4">MP4 (H.264)</option>
+              <option value="webm">WebM (VP9)</option>
+              <option value="avi">AVI</option>
+              <option value="mov">MOV</option>
+              <option value="mkv">MKV</option>
+              <option value="ogv">OGV (Theora)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Quality (CRF)</span>
+            <input type="number" id="convertCrf" min="18" max="51" step="1" value="23" />
+            <span class="field-hint">Lower = better quality, larger file</span>
+          </label>
+        </form>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary btn-lg" id="convertBtn" disabled>
+            <span class="btn-label" id="runLabel">Convert to GIF</span>
+          </button>
+          <p class="status" id="status" role="status"></p>
+          <div class="progress hidden" id="progressWrap">
+            <div class="progress-bar" id="progressBar"></div>
+          </div>
+          <a class="btn-coffee support-inline" href="https://kreosus.com/baybarse/about" target="_blank" rel="noopener noreferrer">☕ Buy me a coffee</a>
+        </div>
+      </section>
+
+      <!-- Output -->
+      <section class="card output-card">
+        <div class="card-head">
+          <h2>Output preview</h2>
+          <p>Result appears here when processing finishes</p>
+        </div>
+
+        <div class="output-empty" id="outputEmpty">
+          <div class="output-placeholder">
+            <span>🎬</span>
+            <p>No output yet</p>
+          </div>
+        </div>
+
+        <div class="output-ready hidden" id="outputReady">
+          <div class="gif-frame" id="previewFrame">
+            <img id="gifPreview" class="hidden" alt="GIF preview" />
+            <video id="videoPreview" class="hidden" controls playsinline></video>
+            <audio id="audioPreview" class="hidden" controls></audio>
+            <img id="imgPreview" class="hidden" alt="Image preview" />
+          </div>
+          <div class="output-meta">
+            <div class="pill" id="outputSize">—</div>
+            <div class="pill" id="outputDims">—</div>
+            <div class="pill" id="outputExtra">—</div>
+          </div>
+          <div class="output-actions">
+            <a class="btn btn-primary" id="downloadBtn" download="output.bin">Download</a>
+            <a class="btn-coffee" href="https://kreosus.com/baybarse/about" target="_blank" rel="noopener noreferrer">☕ Buy me a coffee</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer editor-footer">
+      <p>Runs locally with ffmpeg.wasm · media stays on your device</p>
+      <a class="btn-coffee btn-coffee-sm" href="https://kreosus.com/baybarse/about" target="_blank" rel="noopener noreferrer">☕ Buy me a coffee</a>
+    </footer>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
